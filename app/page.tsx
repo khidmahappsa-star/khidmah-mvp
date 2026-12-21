@@ -292,8 +292,6 @@ export default function HomePage() {
     return matchesTag && matchesSearch;
   });
 
-  const featuredQahwaji =
-    services.find((s) => s.id === "qahwaji") || services[0];
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#F7F3EB] text-[#0F2E22]">
@@ -416,56 +414,57 @@ export default function HomePage() {
           </div>
 
           <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-[#D4AF37]/45 bg-[#0F2E22] p-6 text-[#FBF8F3] shadow-xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="rounded-3xl border-2 border-[#D4AF37] bg-[#0F2E22] p-6 text-[#FBF8F3] shadow-xl">
+
+              <div className="flex items-center justify-between gap-3 border-b border-[#D4AF37]/50 pb-5">
                 <div>
-                  <span className="text-xs font-semibold text-[#E8C863]">
-                    تجربة حجز سريعة
+                  <span className="text-sm font-semibold text-[#E8C863]">
+                    تجربة حجز سهلة
                   </span>
-                  <h2 className="text-xl font-bold">
-                    {featuredQahwaji.title}
+                  <h2 className="mt-2 text-2xl font-bold text-white">
+                    خدماتك أقرب إليك
                   </h2>
                 </div>
-                <span className="rounded-xl bg-[#D4AF37]/20 px-3 py-1 text-xs font-bold text-[#F3D778]">
+
+                <span className="shrink-0 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-2 text-xs font-bold text-[#E8C863]">
                   متاح اليوم
                 </span>
               </div>
 
-              <div className="mt-5 space-y-3 text-sm font-medium text-[#E5DEC9]">
-                <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-                  <span>التصنيف</span>
-                  <span className="font-bold text-white">ضيافة ومناسبات</span>
-                </div>
-                <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-                  <span>حالة الطلب</span>
-                  <span className="font-bold text-[#E8C863]">
-                    جديد • مؤكد • مكتمل
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-                  <span>توزيعات وهدايا</span>
-                  <span className="font-bold text-white">
-                    نسائية، رجالية، مواليد
-                  </span>
-                </div>
+              <div className="mt-5 space-y-3">
+                {[
+                  "القهوة والضيافة",
+                  "المناسبات والاستقبال",
+                  "الهدايا والورود والتوزيعات",
+                  "التنظيف والعناية المنزلية",
+                ].map((service) => (
+                  <div
+                    key={service}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/40 bg-white/5 px-4 py-4"
+                  >
+                    <span className="font-bold text-white">
+                      {service}
+                    </span>
+                    <span className="text-[#D4AF37]">
+                      ✓
+                    </span>
+                  </div>
+                ))}
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-                <div>
-                  <span className="block text-xs font-semibold text-[#CFC5AE]">
-                    يبدأ من
-                  </span>
-                  <span className="text-2xl font-extrabold text-[#E8C863]">
-                    <span dir="ltr">{featuredQahwaji.price}</span> ر.س
-                  </span>
-                </div>
-                <button
-                  onClick={() => openBooking(featuredQahwaji)}
-                  className="cursor-pointer rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-[#0F2E22] transition hover:bg-[#E3C152]"
+              <div className="mt-6 border-t border-[#D4AF37]/50 pt-5">
+                <p className="mb-4 text-center text-lg font-bold text-[#E8C863]">
+                  خيارات تناسب ميزانيتك
+                </p>
+
+                <Link
+                  href="#services"
+                  className="block w-full rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-3 text-center font-bold text-[#0F2E22] transition hover:bg-[#E8C863]"
                 >
-                  احجز الآن
-                </button>
+                  استكشف الخدمات
+                </Link>
               </div>
+
             </div>
           </div>
         </div>
