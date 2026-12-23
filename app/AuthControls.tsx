@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient, type User, type SupabaseClient } from "@supabase/supabase-js";
+
+let client: SupabaseClient | null = null;
+
+function getClient() {
+  if (!client) {
+    client = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+    );
+  }
+  return client;
+}
+
+export default function AuthControls() {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const supabase = getClient();
+
+    const { data } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setUser(session?.user ?? null);
+        setLoading(false);
+        if (!session) setOpen(false);
+      }
+    );
+
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  async function logout() {
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const { error } = await getClient().auth.signOut({
+        scope: "local",
+      });
+
+      if (error) {
+        setMessage("تعذر إكمال تسجيل الخروج.");
+      } else {
+        setOpen(false);
+      }
+    } catch {
+      setMessage("حدث خطأ. حاولي مرة أخرى.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const buttonStyle =
+    "rounded-xl border border-[#B88B1E] bg-[#FBF8F3] px-4 py-2 text-sm font-bold text-[#0F2E22] hover:bg-[#F1E9D8]";
+
+  if (loading) return null;
+
+  if (!user) {
+    return (
+      <Link href="/login" className={buttonStyle}>
+        تسجيل الدخول
+      </Link>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={buttonStyle}
+      >
+        حسابي
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-3 w-64 rounded-2xl border border-[#D4AF37] bg-[#FBF8F3] p-4 shadow-xl">
+          <p className="font-bold text-[#0F2E22]">
+            مرحباً، {user.user_metadata?.full_name || "بك في خِدمة"}
+          </p>
+
+          <p dir="ltr" className="mt-2 break-all text-xs text-[#3E5248]">
+            {user.email}
+          </p>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={logout}
+            className="mt-4 w-full rounded-xl border border-[#D4AF37] bg-[#0F2E22] py-2.5 text-sm font-bold text-[#E8C863] disabled:opacity-50"
+          >
+            {busy ? "جاري تسجيل الخروج..." : "تسجيل الخروج"}
+          </button>
+
+          {message && (
+            <p className="mt-2 text-xs" role="alert">{message}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

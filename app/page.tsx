@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import AuthControls from "./AuthControls";
 
 type ServiceItem = {
   id: string;
@@ -296,7 +297,7 @@ export default function HomePage() {
   return (
     <div dir="rtl" className="min-h-screen bg-[#F7F3EB] text-[#0F2E22]">
       <header className="sticky top-0 z-30 border-b border-[#D8CEBC] bg-[#FBF8F3]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F2E22] text-lg font-bold text-[#D4AF37] shadow-sm">
               خ
@@ -323,7 +324,8 @@ export default function HomePage() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AuthControls />
             <button
               onClick={() => setShowProviderPanel(true)}
               className="cursor-pointer rounded-xl border border-[#B88B1E] bg-[#FBF8F3] px-4 py-2 text-sm font-bold text-[#0F2E22] transition hover:bg-[#F1E9D8]"
