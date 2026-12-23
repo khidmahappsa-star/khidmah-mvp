@@ -16,7 +16,15 @@ function getClient() {
   return client;
 }
 
-export default function AuthControls() {
+type AccountRole = "customer" | "provider" | null;
+
+export default function AuthControls({
+  role,
+  onRoleChange,
+}: {
+  role: AccountRole;
+  onRoleChange: (role: AccountRole) => void;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -36,6 +44,39 @@ export default function AuthControls() {
 
     return () => data.subscription.unsubscribe();
   }, []);
+
+  const userId = user?.id;
+
+  useEffect(() => {
+    let active = true;
+    onRoleChange(null);
+
+    if (!userId) return;
+
+    async function loadRole() {
+      try {
+        const { data, error } = await getClient()
+          .from("account_profiles")
+          .select("role")
+          .eq("id", userId)
+          .maybeSingle();
+
+        if (!active) return;
+
+        if (!error && (data?.role === "customer" || data?.role === "provider")) {
+          onRoleChange(data.role);
+        }
+      } catch {
+        if (active) onRoleChange(null);
+      }
+    }
+
+    void loadRole();
+
+    return () => {
+      active = false;
+    };
+  }, [userId, onRoleChange]);
 
   async function logout() {
     setBusy(true);
@@ -88,6 +129,9 @@ export default function AuthControls() {
             مرحباً، {user.user_metadata?.full_name || "بك في خِدمة"}
           </p>
 
+          <p className="mt-2 rounded-lg border border-[#D4AF37] px-3 py-2 text-sm font-bold">
+            {role === "provider" ? "مقدم خدمة" : role === "customer" ? "عميل" : "نوع الحساب غير محدد"}
+          </p>
           <p dir="ltr" className="mt-2 break-all text-xs text-[#3E5248]">
             {user.email}
           </p>

@@ -96,6 +96,8 @@ function toEnglishDigits(str: string | number): string {
 }
 
 export default function HomePage() {
+  const [accountRole, setAccountRole] = useState<"customer" | "provider" | null>(null);
+  const isProvider = accountRole === "provider";
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -325,13 +327,13 @@ export default function HomePage() {
           </nav>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <AuthControls />
-            <button
+            <AuthControls role={accountRole} onRoleChange={setAccountRole} />
+            {isProvider && (<button
               onClick={() => setShowProviderPanel(true)}
               className="cursor-pointer rounded-xl border border-[#B88B1E] bg-[#FBF8F3] px-4 py-2 text-sm font-bold text-[#0F2E22] transition hover:bg-[#F1E9D8]"
             >
               لوحة مقدم الخدمة
-            </button>
+            </button>)}
             <Link
               href="#services"
               className="rounded-xl bg-[#0F2E22] px-4 py-2 text-sm font-bold text-[#FBF8F3] shadow-sm transition hover:bg-[#184332]"
@@ -381,12 +383,12 @@ export default function HomePage() {
               >
                 استكشف الخدمات
               </Link>
-              <button
+              {isProvider && (<button
                 onClick={() => setShowProviderPanel(true)}
                 className="cursor-pointer rounded-2xl border border-[#B88B1E] bg-[#FBF8F3] px-6 py-3.5 text-base font-bold text-[#0F2E22] transition hover:bg-[#F1E9D8]"
               >
                 إدارة الأسعار والخدمات
-              </button>
+              </button>)}
             </div>
 
             <div className="grid grid-cols-3 gap-4 border-t border-[#DFD5C3] pt-6 text-center sm:text-right">
@@ -694,12 +696,12 @@ export default function HomePage() {
                       </button>
                     )}
 
-                    <button
+                    {isProvider && (<button
                       onClick={() => advanceStatus(order.id)}
                       className="cursor-pointer rounded-xl border border-[#B88B1E] px-4 py-2 text-sm font-bold text-[#0F2E22] transition hover:bg-[#D4AF37]"
                     >
                       تحديث الحالة للمرحلة التالية
-                    </button>
+                    </button>)}
                   </div>
                 </div>
               ))}
@@ -737,7 +739,7 @@ export default function HomePage() {
           </div>
 
           <div
-            id="provider"
+            id="provider" hidden={!isProvider}
             className="rounded-3xl bg-[#0F2E22] p-8 text-[#FBF8F3]"
           >
             <span className="text-sm font-bold text-[#E8C863]">
@@ -751,12 +753,12 @@ export default function HomePage() {
               وتابع حالتها مباشرة من لوحة واحدة.
             </p>
             <div className="mt-6">
-              <button
+              {isProvider && (<button
                 onClick={() => setShowProviderPanel(true)}
                 className="cursor-pointer rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-[#0F2E22] transition hover:bg-[#E3C152]"
               >
                 فتح لوحة مقدم الخدمة
-              </button>
+              </button>)}
             </div>
           </div>
         </div>
@@ -998,7 +1000,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {showProviderPanel && (
+      {isProvider && showProviderPanel && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2E22]/75 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#D4AF37]/50 bg-[#FBF8F3] p-6 shadow-2xl">
             <div className="flex items-start justify-between border-b border-[#E2D8C6] pb-4">
