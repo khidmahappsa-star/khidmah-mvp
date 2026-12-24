@@ -4,11 +4,19 @@ import { useState, type FormEvent } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 type Role = "customer" | "provider";
-type Step = "choose" | "signup" | "login";
+type Step = "choose" | "provider" | "signup" | "login";
+type ProviderType = "individual" | "establishment" | "company";
+
+const providerTypes = [
+  { id: "individual", name: "فرد", commission: "8%", deposit: "50 ريال", payout: "خلال 24 ساعة" },
+  { id: "establishment", name: "مؤسسة", commission: "10%", deposit: "100 ريال", payout: "أسبوعيًا" },
+  { id: "company", name: "شركة", commission: "10%", deposit: "100 ريال", payout: "أسبوعيًا" }
+] as const;
 
 export default function LoginPage() {
   const [step, setStep] = useState<Step>("choose");
   const [role, setRole] = useState<Role | null>(null);
+  const [providerType, setProviderType] = useState<ProviderType | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,22 +30,28 @@ export default function LoginPage() {
     setMessage("");
     setPassword("");
     setStep(next);
-    if (next === "choose") setRole(null);
+
+    if (next === "choose") {
+      setRole(null);
+      setProviderType(null);
+    }
   }
 
   function chooseRole(value: Role) {
     setRole(value);
+    setProviderType(null);
     setMessage("");
-    setStep("signup");
+    setStep(value === "provider" ? "provider" : "signup");
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setMessage("");
 
-    if (step === "choose") return;
-    if (step === "signup" && !role) {
-      changeStep("choose");
+    if (step !== "signup" && step !== "login") return;
+
+    if (step === "signup" && (!role || (role === "provider" && !providerType))) {
+      setMessage("يرجى اختيار نوع الحساب.");
       return;
     }
 
@@ -62,7 +76,8 @@ export default function LoginPage() {
             emailRedirectTo: "https://khidmah-tau.vercel.app",
             data: {
               full_name: fullName.trim(),
-              role
+              role,
+              provider_type: role === "provider" ? providerType : null
             }
           }
         });
@@ -78,7 +93,7 @@ export default function LoginPage() {
         }
 
         setPassword("");
-        setMessage("تحققي من بريدك الإلكتروني واضغطي على رابط تأكيد الحساب.");
+        setMessage("تحقق من بريدك الإلكتروني واضغط على رابط تأكيد الحساب.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -86,7 +101,7 @@ export default function LoginPage() {
         });
 
         if (error) {
-          setMessage("تعذر تسجيل الدخول. تحققي من بيانات الحساب وتأكيد البريد الإلكتروني.");
+          setMessage("تعذر تسجيل الدخول. تحقق من بيانات الحساب وتأكيد البريد الإلكتروني.");
           return;
         }
 
@@ -102,12 +117,14 @@ export default function LoginPage() {
   return (
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#F5F2EA] p-4 text-[#163328]">
       <section className="w-full max-w-md overflow-hidden rounded-3xl border border-[#B89A46] bg-[#FAF8F2] shadow-lg">
+
         <header className="bg-[#163328] p-8 text-center">
           <h1 className="text-4xl font-bold text-[#D4B354]">خِدمة</h1>
           <p className="mt-3 text-white">خدماتك أقرب إليك</p>
         </header>
 
         <div className="space-y-5 p-6">
+
           {step === "choose" ? (
             <>
               <h2 className="text-center text-2xl font-bold">اختر نوع حسابك</h2>
@@ -130,11 +147,65 @@ export default function LoginPage() {
                 <span className="mt-2 block text-sm">أرغب في عرض خدماتي واستقبال الطلبات</span>
               </button>
 
-              <button
-                onClick={() => changeStep("login")}
-                className={buttonStyle}
-              >
+              <button onClick={() => changeStep("login")} className={buttonStyle}>
                 لديك حساب بالفعل؟ تسجيل الدخول
+              </button>
+            </>
+          ) : step === "provider" ? (
+            <>
+              <h2 className="text-center text-2xl font-bold">اختر نوع مقدم الخدمة</h2>
+
+              {providerTypes.map(item => (
+                <div key={item.id} className="overflow-hidden rounded-2xl border border-[#B89A46]">
+
+                  <button
+                    type="button"
+                    aria-expanded={providerType === item.id}
+                    onClick={() => setProviderType(providerType === item.id ? null : item.id)}
+                    className="flex w-full items-center justify-between p-5 text-xl font-bold hover:bg-[#EEE9DB]"
+                  >
+                    {item.name}
+                    <span>{providerType === item.id ? "−" : "+"}</span>
+                  </button>
+
+                  {providerType === item.id && (
+                    <div className="space-y-4 border-t border-[#B89A46] p-5 text-sm">
+
+                      <div className="flex justify-between">
+                        <span>عمولة المنصة</span>
+                        <strong>{item.commission}</strong>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span>العربون</span>
+                        <strong>{item.deposit}</strong>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span>تحويل المستحقات</span>
+                        <strong>{item.payout}</strong>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span>الاشتراك الشهري</span>
+                        <strong>مجاني حاليًا</strong>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => changeStep("signup")}
+                        className={`${buttonStyle} bg-[#163328] text-[#D4B354]`}
+                      >
+                        متابعة التسجيل
+                      </button>
+
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              <button onClick={() => changeStep("choose")} className={buttonStyle}>
+                رجوع
               </button>
             </>
           ) : (
@@ -145,14 +216,25 @@ export default function LoginPage() {
 
               {step === "signup" && (
                 <div className="flex items-center justify-between rounded-xl border border-[#B89A46] p-3">
-                  <strong>{role === "provider" ? "مقدم خدمة" : "عميل"}</strong>
-                  <button type="button" disabled={loading} onClick={() => changeStep("choose")} className="text-sm underline">
+                  <strong>
+                    {role === "provider"
+                      ? `مقدم خدمة - ${providerTypes.find(item => item.id === providerType)?.name ?? ""}`
+                      : "عميل"}
+                  </strong>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => changeStep(role === "provider" ? "provider" : "choose")}
+                    className="text-sm underline"
+                  >
                     تغيير
                   </button>
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
+
                 {step === "signup" && (
                   <label className="block space-y-2">
                     <span>الاسم الكامل</span>
@@ -173,6 +255,7 @@ export default function LoginPage() {
                 <button disabled={loading} className={`${buttonStyle} bg-[#163328] text-[#D4B354] disabled:opacity-50`}>
                   {loading ? "يرجى الانتظار..." : step === "signup" ? "إنشاء الحساب" : "تسجيل الدخول"}
                 </button>
+
               </form>
 
               {message && (
@@ -204,6 +287,7 @@ export default function LoginPage() {
           <a href="/" className={`${buttonStyle} block text-center`}>
             العودة إلى الصفحة الرئيسية
           </a>
+
         </div>
       </section>
     </main>
