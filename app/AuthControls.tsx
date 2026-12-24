@@ -124,7 +124,7 @@ export default function AuthControls({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-3 w-64 rounded-2xl border border-[#D4AF37] bg-[#FBF8F3] p-4 shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-3 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#D4AF37] bg-[#FBF8F3] p-4 shadow-xl">
           <p className="font-bold text-[#0F2E22]">
             مرحباً، {user.user_metadata?.full_name || "بك في خِدمة"}
           </p>
