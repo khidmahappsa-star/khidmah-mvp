@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AuthControls from "./AuthControls";
+import AuthControls, { getClient } from "./AuthControls";
 
 type ServiceItem = {
   id: string;
@@ -128,16 +128,9 @@ export default function HomePage() {
   const [newPrice, setNewPrice] = useState("400");
   const [newDesc, setNewDesc] = useState("");
 
-  useEffect(() => {
+useEffect(() => {
     try {
-      const savedServices = localStorage.getItem(STORAGE_SERVICES_KEY);
       const savedBookings = localStorage.getItem(STORAGE_BOOKINGS_KEY);
-      if (savedServices) {
-        const parsed = JSON.parse(savedServices);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setServices(parsed);
-        }
-      }
       if (savedBookings) {
         const parsedOrders = JSON.parse(savedBookings);
         if (Array.isArray(parsedOrders)) {
@@ -145,22 +138,47 @@ export default function HomePage() {
         }
       }
     } catch {
-      // تجاهل أي خطأ في التخزين المحلي
+      // تجاهل أخطاء التخزين المحلي
     } finally {
       setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(STORAGE_SERVICES_KEY, JSON.stringify(services));
-    } catch {
-      // تجاهل
-    }
-  }, [services, hydrated]);
+    async function loadServices() {
+      const supabase = getClient();
 
-  useEffect(() => {
+      const { data, error } = await supabase
+        .from("services")
+        .select("*")
+        .eq("is_available", true);
+
+      if (error) {
+        console.error(error.message);
+        return;
+      }
+
+      const categories: Record<string, string> = {
+        cleaning: "منزلي",
+        hospitality: "ضيافة",
+        coffee: "قهوجي",
+        reception: "استقبال",
+        events: "مناسبات",
+        gifts: "هدايا"
+      };
+
+      setServices((data || []).map((item) => ({
+        id: item.id,
+        title: item.title,
+        desc: item.description || "",
+        tag: categories[item.category_slug] || "أخرى",
+        price: Number(item.price),
+        rating: "جديد"
+      })));
+    }
+
+    loadServices();
+  }, []);  useEffect(() => {
     if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(bookings));
@@ -258,24 +276,69 @@ export default function HomePage() {
     );
   }
 
-  function handleAddService(e: React.FormEvent) {
+async function handleAddService(e: React.FormEvent) {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    const priceNum = Number(toEnglishDigits(newPrice)) || 0;
-    const created: ServiceItem = {
-      id: `srv-${Date.now()}`,
-      title: newTitle.trim(),
-      tag: newTag.trim() || "مناسبات",
-      price: priceNum,
-      desc: newDesc.trim() || "خدمة مميزة مقدمة عبر منصة خِدمة.",
-      rating: "5.0",
+
+    const supabase = getClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      alert("يجب تسجيل الدخول أولاً");
+      return;
+    }
+
+    const categories: Record<string, string> = {
+      "تنظيف": "cleaning",
+      "منزلي": "cleaning",
+      "ضيافة": "hospitality",
+      "قهوجي": "coffee",
+      "استقبال": "reception",
+      "مناسبات": "events",
+      "هدايا": "gifts",
+      "هدايا وورود وتوزيعات": "gifts"
     };
-    setServices((prev) => [...prev, created]);
+
+    const category = categories[newTag.trim()];
+    const price = Number(toEnglishDigits(newPrice));
+
+    if (!category || !Number.isFinite(price) || price <= 0) {
+      alert("تحققي من التصنيف والسعر");
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("services")
+      .insert({
+        provider_id: user.id,
+        category_slug: category,
+        title: newTitle.trim(),
+        description: newDesc.trim(),
+        price: price,
+        is_available: true
+      })
+      .select()
+      .single();
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setServices((prev) => [...prev, {
+      id: data.id,
+      title: data.title,
+      tag: newTag.trim(),
+      price: Number(data.price),
+      desc: data.description || "",
+      rating: "جديد"
+    }]);
+
     setNewTitle("");
     setNewDesc("");
     setNewPrice("400");
+    setSuccessMessage("تم حفظ الخدمة بنجاح");
   }
-
   function handleResetDemoData() {
     setServices(initialServices);
     setBookings([]);
