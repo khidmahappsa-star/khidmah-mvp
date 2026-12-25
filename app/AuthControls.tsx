@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { createClient, type User, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | null = null;
 
-function getClient() {
+export function getClient() {
   if (!client) {
     client = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,7 +30,24 @@ export default function AuthControls({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+const accountRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    function handleClickOutside(event: PointerEvent) {
+      if (
+        accountRef.current &&
+        !accountRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleClickOutside);
+    };
+  }, []);
   useEffect(() => {
     const supabase = getClient();
 
@@ -113,7 +130,7 @@ export default function AuthControls({
   }
 
   return (
-    <div className="relative">
+<div ref={accountRef} className="relative">
       <button
         type="button"
         aria-expanded={open}
@@ -125,6 +142,14 @@ export default function AuthControls({
 
       {open && (
         <div className="absolute right-0 top-full z-50 mt-3 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#D4AF37] bg-[#FBF8F3] p-4 shadow-xl">
+   <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="إغلاق"
+            className="absolute left-3 top-2 text-xl text-gray-500"
+          >
+            ×
+          </button>       
           <p className="font-bold text-[#0F2E22]">
             مرحباً، {user.user_metadata?.full_name || "بك في خِدمة"}
           </p>
