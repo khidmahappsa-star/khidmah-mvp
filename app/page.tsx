@@ -199,32 +199,58 @@ useEffect(() => {
     setNotes("");
   }
 
-  function handleConfirmBooking(e: React.FormEvent) {
+  async function handleConfirmBooking(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedService) return;
+const formData = new FormData(e.currentTarget as HTMLFormElement);
+const termsAccepted = formData.get("termsAccepted") === "on";
 
+if (!termsAccepted) {
+  alert("يجب الموافقة على الشروط والأحكام قبل تأكيد الحجز.");
+  return;
+}
     const finalPrice = Number(toEnglishDigits(customPrice)) || 0;
     const formattedDate = `${toEnglishDigits(year)}-${toEnglishDigits(
       month
     ).padStart(2, "0")}-${toEnglishDigits(day).padStart(2, "0")}`;
     const formattedTime = `${toEnglishDigits(time)} ${period}`;
+const [hours, minutes] = toEnglishDigits(time).split(":").map(Number);
 
-    const newBooking: BookingItem = {
-      id: `KH-${Math.floor(1000 + Math.random() * 9000)}`,
-      serviceTitle: selectedService.title,
-      price: finalPrice,
-      date: formattedDate,
-      time: formattedTime,
-      location: location || "جدة",
-      notes,
-      status: "جديد",
-    };
+const hour24 = (hours % 12) + (period === "م" ? 12 : 0);
 
-    setBookings((prev) => [newBooking, ...prev]);
-    setSuccessMessage(
-      `تم تأكيد طلبك لخدمة "${selectedService.title}" برقم ${newBooking.id}`
-    );
-    closeBooking();
+const scheduledAt = `${formattedDate}T${String(hour24).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00+03:00`;
+   const supabase = getClient();
+
+const { data: bookingId, error } = await supabase.rpc("create_booking", {
+  p_service_id: selectedService.id,
+  p_scheduled_at: scheduledAt,
+  p_terms_version: "v1.0",
+  p_terms_accepted: termsAccepted,
+  p_location: location.trim(),
+  p_notes: notes,
+});
+
+if (error || !bookingId) {
+  alert("تعذر إنشاء الحجز: " + (error?.message || "لم يتم إنشاء الطلب"));
+  return;
+}
+
+const newBooking: BookingItem = {
+  id: bookingId,
+  serviceTitle: selectedService.title,
+  price: selectedService.price,
+  date: formattedDate,
+  time: formattedTime,
+  location: location.trim(),
+  notes,
+  status: "جديد",
+};
+
+setBookings((prev) => [newBooking, ...prev]);
+
+setSuccessMessage("تم إرسال طلب الحجز بنجاح");
+
+closeBooking();
   }
 
   function advanceStatus(id: string) {
@@ -966,7 +992,17 @@ async function handleAddService(e: React.FormEvent) {
                   <span className="text-sm font-bold text-[#0F2E22]">ر.س</span>
                 </div>
               </div>
-
+<label className="flex items-start gap-2 rounded-xl border border-[#D8CEBC] p-3 text-sm text-[#0F2E22]">
+  <input
+    type="checkbox"
+    name="termsAccepted"
+    required
+    className="mt-1 accent-[#0F2E22]"
+  />
+  <span>
+    أوافق على الشروط والأحكام وسياسة العربون والإلغاء والاسترداد.
+  </span>
+</label>
               <div className="flex items-center gap-3 pt-2">
                 <button
                   type="submit"
