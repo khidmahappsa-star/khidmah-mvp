@@ -129,20 +129,69 @@ export default function HomePage() {
   const [newDesc, setNewDesc] = useState("");
 
 useEffect(() => {
-    try {
-      const savedBookings = localStorage.getItem(STORAGE_BOOKINGS_KEY);
-      if (savedBookings) {
-        const parsedOrders = JSON.parse(savedBookings);
-        if (Array.isArray(parsedOrders)) {
-          setBookings(parsedOrders);
-        }
-      }
-    } catch {
-      // تجاهل أخطاء التخزين المحلي
-    } finally {
-      setHydrated(true);
+  const supabase = getClient();
+  let active = true;
+  let requestId = 0;
+
+  async function loadBookings() {
+    const current = ++requestId;
+    const { data, error } = await supabase
+      .from("bookings")
+      .select("*, services(title)")
+      .order("created_at", { ascending: false });
+
+    if (!active || current !== requestId) return;
+
+    if (error) {
+      console.error(error.message);
+      setBookings([]);
+      return;
     }
-  }, []);
+
+    const statuses: Record<string, BookingItem["status"]> = {
+      pending: "جديد",
+      confirmed: "مؤكد",
+     in_progress: "جارٍ التنفيذ",
+      completed: "مكتمل",
+    };
+
+    setBookings((data || []).map((item) => ({
+      id: item.id,
+      serviceTitle: item.services?.title || "خدمة",
+      price: Number(item.total_amount),
+      date: new Date(item.scheduled_at).toLocaleDateString("ar-SA", {
+        calendar: "gregory",
+        timeZone: "Asia/Riyadh",
+      }),
+      time: new Date(item.scheduled_at).toLocaleTimeString("ar-SA", {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "Asia/Riyadh",
+      }),
+      location: item.location || "",
+      notes: item.notes || "",
+      status: statuses[item.status] || item.status,
+    })));
+
+    setHydrated(true);
+  }
+
+  const { data: { subscription } } =
+    supabase.auth.onAuthStateChange((_event, session) => {
+      requestId++;
+      setBookings([]);
+      if (session) {
+        setTimeout(() => {
+          if (active) void loadBookings();
+        }, 0);
+      }
+    });
+
+  return () => {
+    active = false;
+    subscription.unsubscribe();
+  };
+}, []);
 
   useEffect(() => {
     async function loadServices() {
@@ -178,14 +227,7 @@ useEffect(() => {
     }
 
     loadServices();
-  }, []);  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(bookings));
-    } catch {
-      // تجاهل
-    }
-  }, [bookings, hydrated]);
+  }, []);
 
   function openBooking(service: ServiceItem) {
     setSelectedService(service);
@@ -253,17 +295,47 @@ setSuccessMessage("تم إرسال طلب الحجز بنجاح");
 closeBooking();
   }
 
-  function advanceStatus(id: string) {
-    setBookings((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const currentIndex = statusOrder.indexOf(item.status);
-        const nextStatus =
-          statusOrder[(currentIndex + 1) % statusOrder.length];
-        return { ...item, status: nextStatus };
-      })
-    );
+async function advanceStatus(id: string) {
+  const booking = bookings.find((item) => item.id === id);
+  if (!booking) return;
+
+  const statusMap: Record<string, string> = {
+    "جديد": "pending",
+    "مؤكد": "confirmed",
+    "جار التنفيذ": "in_progress",
+  };
+
+  const currentStatus = statusMap[booking.status];
+  if (!currentStatus) return;
+
+  const supabase = getClient();
+
+  const { data, error } = await supabase.rpc(
+    "advance_booking_status",
+    {
+      p_booking_id: id,
+      p_expected_status: currentStatus,
+    }
+  );
+
+  if (error) {
+    alert("تعذر تحديث حالة الطلب: " + error.message);
+    return;
   }
+
+  const nextIndex = statusOrder.indexOf(booking.status) + 1;
+  const nextStatus = statusOrder[nextIndex];
+
+  if (!data || !nextStatus) return;
+
+  setBookings((prev) =>
+    prev.map((item) =>
+      item.id === id
+        ? { ...item, status: nextStatus }
+        : item
+    )
+  );
+}
 
   function openReviewModal(
     orderId: string,
