@@ -175,7 +175,20 @@ useEffect(() => {
 
     setHydrated(true);
   }
-
+const bookingsChannel = supabase
+  .channel("bookings-realtime")
+  .on(
+    "postgres_changes",
+    {
+      event: "*",
+      schema: "public",
+      table: "bookings",
+    },
+    () => {
+      if (active) void loadBookings();
+    }
+  )
+  .subscribe();
   const { data: { subscription } } =
     supabase.auth.onAuthStateChange((_event, session) => {
       requestId++;
@@ -190,6 +203,7 @@ useEffect(() => {
   return () => {
     active = false;
     subscription.unsubscribe();
+    void supabase.removeChannel(bookingsChannel);
   };
 }, []);
 
@@ -857,13 +871,19 @@ async function handleAddService(e: React.FormEvent) {
                       </button>
                     )}
 
-                    {isProvider && (<button
-                      onClick={() => advanceStatus(order.id)}
-                      className="cursor-pointer rounded-xl border border-[#B88B1E] px-4 py-2 text-sm font-bold text-[#0F2E22] transition hover:bg-[#D4AF37]"
-                    >
-                      تحديث الحالة للمرحلة التالية
-                    </button>)}
-                  </div>
+{isProvider &&
+  ["جديد", "مؤكد", "جار التنفيذ"].includes(order.status) && (
+    <button
+      onClick={() => advanceStatus(order.id)}
+      className="cursor-pointer rounded-xl bg-[#0F2E22] px-4 py-2 text-sm text-white"
+    >
+      {order.status === "جديد"
+        ? "قبول الحجز"
+        : order.status === "مؤكد"
+        ? "بدء تنفيذ الخدمة"
+        : "إنهاء الخدمة"}
+    </button>
+)}                  </div>
                 </div>
               ))}
             </div>
