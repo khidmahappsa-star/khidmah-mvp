@@ -257,7 +257,14 @@ export default function LoginPage() {
                 </button>
 
               </form>
-
+{step === "login" && (
+  <a
+    href="/reset-password"
+    className={`${buttonStyle} block text-center`}
+  >
+    نسيت كلمة المرور؟
+  </a>
+)}
               {message && (
                 <p role="status" className="rounded-xl border border-[#B89A46] p-3 text-center text-sm">
                   {message}

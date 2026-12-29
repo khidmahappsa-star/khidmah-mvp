@@ -740,7 +740,7 @@ async function handleAddService(e: React.FormEvent) {
                       onClick={() => openBooking(item)}
                       className="cursor-pointer rounded-xl bg-[#0F2E22] px-4 py-2 text-sm font-bold text-[#FBF8F3] transition hover:bg-[#B88B1E] hover:text-[#0F2E22]"
                     >
-                      احجز الخدمة ←
+احجز الآن
                     </button>
                   </div>
                 </div>
