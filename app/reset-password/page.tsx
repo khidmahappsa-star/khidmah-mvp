@@ -39,8 +39,28 @@ export default function ResetPasswordPage() {
 
     try {
       if (recovery) {
+        if (password.length < 8) {
+          setMessage(
+            "يجب ألا تقل كلمة المرور عن 8 أحرف."
+          );
+          return;
+        }
+
         if (password !== confirmPassword) {
           setMessage("كلمتا المرور غير متطابقتين.");
+          return;
+        }
+
+        const { data: sessionData, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (sessionError || !sessionData.session) {
+          setRecovery(false);
+          setPassword("");
+          setConfirmPassword("");
+          setMessage(
+            "جلسة الاستعادة غير صالحة. يرجى طلب رابط استعادة جديد."
+          );
           return;
         }
 
@@ -49,15 +69,59 @@ export default function ResetPasswordPage() {
         });
 
         if (error) {
-          setMessage("تعذر تغيير كلمة المرور. حاولي مرة أخرى.");
+          console.error(
+            "Password update error:",
+            error.code,
+            error.message
+          );
+
+          if (error.code === "same_password") {
+            setMessage(
+              "يرجى اختيار كلمة مرور مختلفة عن كلمة المرور السابقة."
+            );
+          } else if (error.code === "weak_password") {
+            setMessage(
+              "كلمة المرور ضعيفة. يرجى اختيار كلمة مرور أقوى."
+            );
+          } else if (
+            error.code === "session_not_found" ||
+            error.code === "refresh_token_not_found"
+          ) {
+            setRecovery(false);
+            setPassword("");
+            setConfirmPassword("");
+            setMessage(
+              "انتهت صلاحية جلسة الاستعادة. يرجى طلب رابط جديد."
+            );
+          } else {
+            setMessage(
+              "تعذر تغيير كلمة المرور: " + error.message
+            );
+          }
+
           return;
         }
 
-        await supabase.auth.signOut();
         setDone(true);
         setPassword("");
         setConfirmPassword("");
-        setMessage("تم تغيير كلمة المرور بنجاح.");
+        setMessage(
+          "تم تغيير كلمة المرور بنجاح. يمكن الآن تسجيل الدخول بكلمة المرور الجديدة."
+        );
+
+        const { error: signOutError } =
+          await supabase.auth.signOut();
+
+        if (signOutError) {
+          console.error(
+            "Sign out error:",
+            signOutError.message
+          );
+          setMessage(
+            "تم تغيير كلمة المرور بنجاح، ولكن تعذر إنهاء الجلسة الحالية."
+          );
+        }
+
       } else {
         const { error } =
           await supabase.auth.resetPasswordForEmail(
@@ -69,16 +133,27 @@ export default function ResetPasswordPage() {
           );
 
         if (error) {
-          setMessage("تعذر إرسال الرابط. حاولي لاحقًا.");
+          console.error(
+            "Recovery email error:",
+            error.code,
+            error.message
+          );
+
+          setMessage(
+            "تعذر إرسال رابط الاستعادة. يرجى المحاولة لاحقًا."
+          );
           return;
         }
 
         setMessage(
-          "إذا كان البريد مسجلًا لدينا، سيصلك رابط استعادة كلمة المرور."
+          "إذا كان البريد الإلكتروني مسجلًا لدينا، فسيتم إرسال رابط استعادة كلمة المرور. يرجى التحقق من البريد الوارد والبريد غير المرغوب فيه."
         );
       }
-    } catch {
-      setMessage("حدث خطأ. يرجى المحاولة مرة أخرى.");
+    } catch (error) {
+      console.error("Recovery error:", error);
+      setMessage(
+        "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
+      );
     } finally {
       setLoading(false);
     }
@@ -101,12 +176,14 @@ export default function ResetPasswordPage() {
           <h1 className="text-4xl font-bold text-[#D4B354]">
             خِدمة
           </h1>
+
           <p className="mt-3 text-white">
             خدماتك أقرب إليك
           </p>
         </header>
 
         <div className="space-y-5 p-6">
+
           <h2 className="text-center text-2xl font-bold">
             {done
               ? "تم تغيير كلمة المرور"
@@ -122,21 +199,29 @@ export default function ResetPasswordPage() {
             >
               {recovery ? (
                 <>
+                  <p className="text-center text-sm">
+                    يرجى اختيار كلمة مرور جديدة لا تقل عن 8 أحرف.
+                  </p>
+
                   <label className="block space-y-2">
                     <span>كلمة المرور الجديدة</span>
+
                     <input
                       required
                       type="password"
                       autoComplete="new-password"
                       minLength={8}
                       value={password}
-                      onChange={e => setPassword(e.target.value)}
+                      onChange={e =>
+                        setPassword(e.target.value)
+                      }
                       className={inputStyle}
                     />
                   </label>
 
                   <label className="block space-y-2">
                     <span>تأكيد كلمة المرور</span>
+
                     <input
                       required
                       type="password"
@@ -153,17 +238,21 @@ export default function ResetPasswordPage() {
               ) : (
                 <>
                   <p className="text-center text-sm">
-                    أدخل بريدك الإلكتروني لإرسال رابط استعادة كلمة المرور.
+                    يرجى إدخال البريد الإلكتروني لإرسال رابط استعادة كلمة المرور.
                   </p>
 
                   <label className="block space-y-2">
                     <span>البريد الإلكتروني</span>
+
                     <input
                       required
                       dir="ltr"
                       type="email"
+                      autoComplete="email"
                       value={email}
-                      onChange={e => setEmail(e.target.value)}
+                      onChange={e =>
+                        setEmail(e.target.value)
+                      }
                       className={inputStyle}
                       placeholder="example@mail.com"
                     />
@@ -172,6 +261,7 @@ export default function ResetPasswordPage() {
               )}
 
               <button
+                type="submit"
                 disabled={loading}
                 className={`${buttonStyle} bg-[#163328] text-[#D4B354] disabled:opacity-50`}
               >
@@ -181,6 +271,7 @@ export default function ResetPasswordPage() {
                   ? "حفظ كلمة المرور الجديدة"
                   : "إرسال رابط الاستعادة"}
               </button>
+
             </form>
           )}
 
@@ -206,8 +297,9 @@ export default function ResetPasswordPage() {
           >
             العودة إلى الصفحة الرئيسية
           </a>
+
         </div>
       </section>
     </main>
   );
-} 
+}
