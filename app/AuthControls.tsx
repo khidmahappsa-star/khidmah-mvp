@@ -34,6 +34,7 @@ type Notification = {
   message: string;
   is_read: boolean;
   created_at: string;
+  read_at: string | null;
 };
 
 const buttonStyle =
@@ -100,7 +101,14 @@ export default function AuthControls({
   const [reading, setReading] = useState(false);
 
   const accountRef = useRef<HTMLDivElement>(null);
-  const readingRef = useRef(false);
+
+  const activeUserRef = useRef<string | null>(null);
+
+  const readingRef = useRef<symbol | null>(null);
+
+  const refreshNotificationsRef = useRef<
+    (() => Promise<void>) | null
+  >(null);
 
   const userId = user?.id;
 
@@ -116,6 +124,10 @@ export default function AuthControls({
     setPanel((current) =>
       current === next ? null : next
     );
+
+    if (next === "notifications") {
+      void refreshNotificationsRef.current?.();
+    }
   }
 
   useEffect(() => {
@@ -162,13 +174,23 @@ export default function AuthControls({
 
     const { data } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setUser(session?.user ?? null);
-        setLoading(false);
+        const nextUser = session?.user ?? null;
+        const nextUserId = nextUser?.id ?? null;
 
-        if (!session) {
+        if (activeUserRef.current !== nextUserId) {
+          activeUserRef.current = nextUserId;
+
           setPanel(null);
           setNotifications([]);
+          setNotificationError("");
+          setMessage("");
+
+          readingRef.current = null;
+          setReading(false);
         }
+
+        setUser(nextUser);
+        setLoading(false);
       }
     );
 
@@ -192,7 +214,10 @@ export default function AuthControls({
           .eq("id", userId)
           .maybeSingle();
 
-        if (!active) return;
+        if (
+          !active ||
+          activeUserRef.current !== userId
+        ) return;
 
         if (
           !error &&
@@ -202,7 +227,12 @@ export default function AuthControls({
           onRoleChange(data.role);
         }
       } catch {
-        if (active) onRoleChange(null);
+        if (
+          active &&
+          activeUserRef.current === userId
+        ) {
+          onRoleChange(null);
+        }
       }
     }
 
@@ -220,6 +250,7 @@ export default function AuthControls({
 
     if (!userId) {
       setNotificationsLoading(false);
+      refreshNotificationsRef.current = null;
       return;
     }
 
@@ -237,7 +268,7 @@ export default function AuthControls({
         const { data, error } = await supabase
           .from("notifications")
           .select(
-            "id, title, message, is_read, created_at"
+            "id, title, message, is_read, created_at, read_at"
           )
           .eq("user_id", userId)
           .order("created_at", {
@@ -246,6 +277,7 @@ export default function AuthControls({
 
         if (
           !active ||
+          activeUserRef.current !== userId ||
           currentRequest !== requestNumber
         ) return;
 
@@ -260,6 +292,7 @@ export default function AuthControls({
       } catch {
         if (
           active &&
+          activeUserRef.current === userId &&
           currentRequest === requestNumber
         ) {
           setNotificationError(
@@ -269,12 +302,16 @@ export default function AuthControls({
       } finally {
         if (
           active &&
+          activeUserRef.current === userId &&
           currentRequest === requestNumber
         ) {
           setNotificationsLoading(false);
         }
       }
     }
+
+    refreshNotificationsRef.current =
+      loadNotifications;
 
     void loadNotifications();
 
@@ -300,9 +337,45 @@ export default function AuthControls({
       void loadNotifications();
     }, 30000);
 
+    function handleFocus() {
+      void loadNotifications();
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        void loadNotifications();
+      }
+    }
+
+    window.addEventListener("focus", handleFocus);
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibility
+    );
+
     return () => {
       active = false;
+
+      if (
+        refreshNotificationsRef.current ===
+        loadNotifications
+      ) {
+        refreshNotificationsRef.current = null;
+      }
+
       window.clearInterval(timer);
+
+      window.removeEventListener(
+        "focus",
+        handleFocus
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibility
+      );
+
       void supabase.removeChannel(channel);
     };
   }, [userId]);
@@ -310,26 +383,41 @@ export default function AuthControls({
   async function markAsRead(ids: string[]) {
     if (
       !userId ||
+      activeUserRef.current !== userId ||
       readingRef.current ||
       ids.length === 0
     ) return;
 
-    readingRef.current = true;
+    const operation = Symbol();
+
+    readingRef.current = operation;
+
     setReading(true);
     setNotificationError("");
 
     try {
+
       const { data, error } = await getClient()
         .from("notifications")
         .update({ is_read: true })
         .eq("user_id", userId)
+        .eq("is_read", false)
         .in("id", ids)
-        .select("id");
+        .select("id, read_at");
 
-      if (error || !data?.length) {
+      if (activeUserRef.current !== userId) {
+        return;
+      }
+
+      if (error) {
         setNotificationError(
           "تعذر تحديث حالة الإشعار."
         );
+        return;
+      }
+
+      if (!data?.length) {
+        await refreshNotificationsRef.current?.();
         return;
       }
 
@@ -340,17 +428,27 @@ export default function AuthControls({
       setNotifications((current) =>
         current.map((n) =>
           updatedIds.has(n.id)
-            ? { ...n, is_read: true }
+            ? {
+                ...n,
+                is_read: true,
+                read_at: data.find((item) => item.id === n.id)?.read_at ?? null,
+              }
             : n
         )
       );
+
+      await refreshNotificationsRef.current?.();
     } catch {
-      setNotificationError(
-        "حدث خطأ. حاولي مرة أخرى."
-      );
+      if (activeUserRef.current === userId) {
+        setNotificationError(
+          "حدث خطأ. يرجى المحاولة مرة أخرى."
+        );
+      }
     } finally {
-      readingRef.current = false;
-      setReading(false);
+      if (readingRef.current === operation) {
+        readingRef.current = null;
+        setReading(false);
+      }
     }
   }
 
@@ -376,7 +474,7 @@ export default function AuthControls({
       }
     } catch {
       setMessage(
-        "حدث خطأ. حاولي مرة أخرى."
+        "حدث خطأ. يرجى المحاولة مرة أخرى."
       );
     } finally {
       setBusy(false);
@@ -455,12 +553,24 @@ export default function AuthControls({
           )}
 
           {notificationError && (
-            <p
-              role="alert"
-              className="mb-3 text-sm text-red-600"
-            >
-              {notificationError}
-            </p>
+            <div className="mb-3">
+              <p
+                role="alert"
+                className="text-sm text-red-600"
+              >
+                {notificationError}
+              </p>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void refreshNotificationsRef.current?.()
+                }
+                className="mt-2 text-sm font-bold text-[#0F2E22] underline"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
           )}
 
           <div className="max-h-80 space-y-2 overflow-y-auto">
@@ -487,7 +597,7 @@ export default function AuthControls({
                       : "bg-amber-50 hover:bg-amber-100"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#0F2E22]">
                       {n.title}
                     </span>
@@ -495,17 +605,17 @@ export default function AuthControls({
                     {!n.is_read && (
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D4AF37]" />
                     )}
-                  </div>
+                  </span>
 
-                  <p className="mt-2 break-words text-sm text-gray-600">
+                  <span className="mt-2 block break-words text-sm text-gray-600">
                     {n.message}
-                  </p>
+                  </span>
 
-                  <p className="mt-2 text-xs text-gray-500">
+                  <span className="mt-2 block text-xs text-gray-500">
                     {new Date(
                       n.created_at
                     ).toLocaleString("ar-SA")}
-                  </p>
+                  </span>
                 </button>
               ))
             )}
